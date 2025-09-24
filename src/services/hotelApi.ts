@@ -1,7 +1,9 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://api.travzillapro.com/HotelServiceRest';
+const API_BASE_URL =
+  // import.meta.env.VITE_API_BASE_URL ||
+  'http://api.travzillapro.com/HotelServiceRest';
 const PROXY_SERVER_URL = import.meta.env.VITE_PROXY_SERVER_URL || 'http://localhost:3001/api';
-const API_USERNAME = import.meta.env.VITE_API_USERNAME || '';
-const API_PASSWORD = import.meta.env.VITE_API_PASSWORD || '';
+const API_USERNAME = "MS|GenX"; // Hardcoded for testing
+const API_PASSWORD = 'GenX@123'; // Hardcoded for testing
 
 const getApiUrl = (endpoint: string) => {
   return `${PROXY_SERVER_URL}/hotel-search`;
@@ -240,17 +242,22 @@ const searchHotelsMock = async (params: HotelSearchParams): Promise<HotelSearchR
     };
   };
 
-// Get hotel details by code
-export const getHotelDetails = async (hotelCode: string): Promise<HotelResult> => {
+// Get hotel details by code using proxy server
+export const getHotelDetails = async (hotelCode: string): Promise<any> => {
   try {
-    const response = await fetch(getApiUrl('/HotelDetails'), {
+    console.log('🔍 Fetching hotel details for:', hotelCode);
+    
+    const response = await fetch(`${PROXY_SERVER_URL}/hotel-details`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Basic ${authHeader}`,
         'Accept': 'application/json',
+        
       },
-      body: JSON.stringify({ HotelCode: hotelCode }),
+      body: JSON.stringify({ 
+        Hotelcodes: hotelCode,
+        Language: "en"
+      }),
     });
 
     if (!response.ok) {
@@ -258,6 +265,7 @@ export const getHotelDetails = async (hotelCode: string): Promise<HotelResult> =
     }
 
     const data = await response.json();
+    console.log('✅ Hotel details response:', data);
     return data;
   } catch (error) {
     console.error('Error getting hotel details:', error);

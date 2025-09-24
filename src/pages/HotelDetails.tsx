@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import {
+  useParams,
+  Link,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import FakeMapView from "@/components/FakeMapView";
@@ -27,45 +32,83 @@ import {
   Bed,
   Shirt,
 } from "lucide-react";
-// import Loader from "@/components/ui/Loader";
-import axios from "axios";
 import Loader from "@/components/ui/Loader";
+import { getHotelDetails } from "@/services/hotelApi";
+import { prebookHotel } from "@/services/bookingapi";
 
 const HotelDetails = () => {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isFavorite, setIsFavorite] = useState(false);
-  const [hotelDetails, setHotelDetails] = useState(null);
-  const [Loading, setIsLoading] = useState(false);
+  const [hotelDetails, setHotelDetails] = useState<any>(null);
+  const [loading, setIsLoading] = useState(false);
+  const [prebookLoading, setPrebookLoading] = useState(false);
 
-  const fetchHotelDetails = async (id: string) => {
+  // Get booking code from URL params
+  // const bookingCode = searchParams.get("bookingCode");
+
+  const fetchHotelDetails = async (hotelCode: string) => {
     setIsLoading(true);
     try {
-      const response = await axios.post(
-        "http://api.travzillapro.com/HotelServiceRest/Hoteldetails",
-        // {
-        //   Hotelcodes: id,
-        //   Language: "en",
-        // },
-         {
-        Hotelcodes: "1033928",
-        Language: "en"
-      },
-        {
-          headers: {
-            "Content-Type": "application/json",
-          },
-          auth: {
-            username: "MS|GenX",
-            password: "GenX@123",
-          },
-        }
-      );
-      setHotelDetails(response.data.HotelDetails);
+      const response = await getHotelDetails(hotelCode);
+      setHotelDetails(response.HotelDetails);
     } catch (error) {
       console.error("Error fetching hotel details:", error);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleReserveClick = async (bookingCode) => {
+    if (!bookingCode) {
+      console.error("No booking code found in URL params");
+      alert(
+        "Booking code is missing. Please go back and select a hotel from search results."
+      );
+      return;
+    }
+
+    setPrebookLoading(true);
+    try {
+      console.log("🔒 Starting prebook process...");
+
+      const prebookResponse = await prebookHotel({
+        BookingCode: bookingCode,
+        PaymentMode: "Limit",
+      });
+
+      console.log("✅ Prebook successful:", prebookResponse);
+
+      // Check if prebook was successful
+      if (prebookResponse.Status && prebookResponse.Status.Code === "200") {
+        // Navigate to booking page with hotel code and prebook data
+        navigate(`/booking/${hotelDetails.HotelCode}`, {
+          state: {
+            prebookData: prebookResponse,
+            bookingCode: bookingCode,
+            hotelDetails: hotelDetails,
+          },
+        });
+      } else {
+        // Handle prebook failure
+        console.error("Prebook failed:", prebookResponse);
+        alert(
+          `Prebook failed: ${
+            prebookResponse.Status?.Description || "Unknown error"
+          }`
+        );
+      }
+    } catch (error) {
+      console.error("💥 Prebook error:", error);
+      alert(
+        `Prebook failed: ${
+          error instanceof Error ? error.message : "Unknown error"
+        }`
+      );
+    } finally {
+      setPrebookLoading(false);
     }
   };
 
@@ -75,7 +118,7 @@ const HotelDetails = () => {
     }
   }, [id]);
 
-  if (Loading) {
+  if (loading) {
     return <Loader />;
   }
 
@@ -97,6 +140,39 @@ const HotelDetails = () => {
       </div>
     );
   }
+
+  // Helper function to decode HTML entities
+  const decodeHtmlEntities = (html: string) => {
+    return html
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&amp;/g, "&")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/andlt;/g, "<")
+      .replace(/andgt;/g, ">")
+      .replace(/andamp;/g, "&")
+      .replace(/andquot;/g, '"')
+      .replace(/and#39;/g, "'");
+  };
+
+  // Helper function to extract sections from description
+  const extractSections = (description: string) => {
+    const decoded = decodeHtmlEntities(description);
+    const sections: { [key: string]: string } = {};
+
+    // Extract different sections using regex
+    const sectionRegex = /<b>([^<]+)<\/b><br\s*\/?>(.*?)(?=<b>|$)/gs;
+    let match;
+
+    while ((match = sectionRegex.exec(decoded)) !== null) {
+      const sectionName = match[1].trim();
+      const sectionContent = match[2].trim();
+      sections[sectionName] = sectionContent;
+    }
+
+    return sections;
+  };
 
   const getAmenityIcon = (amenity: string) => {
     switch (amenity.toLowerCase()) {
@@ -153,20 +229,29 @@ const HotelDetails = () => {
           </Link>
         </div>
 
+        {/* Show booking code if available (for debugging) */}
+        {/* {bookingCode && (
+          <div className="mb-4 p-3 bg-muted rounded-lg">
+            <p className="text-sm text-muted-foreground">
+              <strong>Booking Code:</strong> {bookingCode}
+            </p>
+          </div>
+        )} */}
+
         {/* Hotel Images - You need to fetch images from another API/prop if available, assuming a placeholder here */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
           <div className="space-y-4">
             <div className="aspect-[4/3] relative overflow-hidden rounded-xl">
               <img
                 src={
+                  hotelDetails.Images?.[0] ||
+                  hotelDetails.FrontImage ||
                   "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&h=600&fit=crop"
                 }
                 alt={hotelDetails.HotelName}
                 className="w-full h-full object-cover"
               />
-              {/* Omit carousel/thumbs if not present in API */}
             </div>
-            {/* Thumbnail placeholder */}
           </div>
 
           {/* Hotel Details */}
@@ -207,7 +292,6 @@ const HotelDetails = () => {
                       ? hotelDetails.HotelRating
                       : "N/A"}
                   </span>
-                  {/* API may not provide reviews count */}
                 </div>
                 <div className="flex items-center space-x-1">
                   <MapPin className="h-4 w-4" />
@@ -219,29 +303,34 @@ const HotelDetails = () => {
               </div>
             </div>
 
-            {/* Price & Dates (not in API, so you may skip or hardcode if needed) */}
+            {/* Price & Dates */}
             <Card>
               <CardContent className="p-6">
-                {/* Price not present */}
                 {hotelDetails.CheckInTime && hotelDetails.CheckOutTime && (
-                  <div className="flex items-center space-x-2 text-sm text-muted-foreground">
+                  <div className="flex items-center space-x-2 text-sm text-muted-foreground mb-4">
                     <Calendar className="h-4 w-4" />
                     <span>
                       {hotelDetails.CheckInTime} – {hotelDetails.CheckOutTime}
                     </span>
                   </div>
                 )}
-                <img
-                  src="/Couple-Going-On-Vacation.gif"
-                  alt="Couple Going On Vacation"
-                  className="w-28 h-28 object-cover rounded-md"
-                />
-                {/* Reserve button (Id for booking), passing hotel code */}
-                <Link to={`/booking/${hotelDetails.HotelCode}`}>
-                  <Button size="lg" className="w-full">
-                    Reserve
-                  </Button>
-                </Link>
+
+                {/* Updated Reserve button with prebook functionality */}
+                <Button
+                  size="lg"
+                  className="w-full"
+                  onClick={() => handleReserveClick(id)}
+                  disabled={prebookLoading || !id}
+                >
+                  {prebookLoading ? "Processing..." : "Reserve"}
+                </Button>
+
+                {!id && (
+                  <p className="text-center text-sm text-red-500 mt-2">
+                    Booking code is missing. Please select from search results.
+                  </p>
+                )}
+
                 <p className="text-center text-sm text-muted-foreground mt-3">
                   You won't be charged yet
                 </p>
@@ -271,19 +360,165 @@ const HotelDetails = () => {
           </div>
         </div>
 
-        {/* Description */}
-        <Card className="mb-8">
-          <CardContent className="p-6">
-            <h3 className="font-semibold text-foreground mb-4">
-              About this place
-            </h3>
-            <p className="text-muted-foreground leading-relaxed">
-              {hotelDetails.Description
-                ? hotelDetails.Description
-                : `Experience comfort at ${hotelDetails.HotelName}, located in the heart of ${hotelDetails.CityName}, ${hotelDetails.CountryName}.`}
-            </p>
-          </CardContent>
-        </Card>
+        {/* Description and Hotel Information */}
+        {hotelDetails.Description &&
+          (() => {
+            const sections = extractSections(hotelDetails.Description);
+            return (
+              <div className="space-y-6 mb-8">
+                {/* About this place */}
+                {(sections["Amenities"] ||
+                  sections["Dining"] ||
+                  sections["Business Amenities"] ||
+                  sections["Rooms"]) && (
+                  <Card>
+                    <CardContent className="p-6">
+                      <h3 className="font-semibold text-foreground mb-4">
+                        About this place
+                      </h3>
+                      <div className="space-y-4">
+                        {sections["Amenities"] && (
+                          <div>
+                            <h4 className="font-semibold text-foreground mb-2">
+                              Amenities
+                            </h4>
+                            <div
+                              className="text-muted-foreground leading-relaxed prose prose-sm max-w-none"
+                              dangerouslySetInnerHTML={{
+                                __html: sections["Amenities"],
+                              }}
+                            />
+                          </div>
+                        )}
+                        {sections["Dining"] && (
+                          <div>
+                            <h4 className="font-semibold text-foreground mb-2">
+                              Dining
+                            </h4>
+                            <div
+                              className="text-muted-foreground leading-relaxed prose prose-sm max-w-none"
+                              dangerouslySetInnerHTML={{
+                                __html: sections["Dining"],
+                              }}
+                            />
+                          </div>
+                        )}
+                        {sections["Business Amenities"] && (
+                          <div>
+                            <h4 className="font-semibold text-foreground mb-2">
+                              Business Amenities
+                            </h4>
+                            <div
+                              className="text-muted-foreground leading-relaxed prose prose-sm max-w-none"
+                              dangerouslySetInnerHTML={{
+                                __html: sections["Business Amenities"],
+                              }}
+                            />
+                          </div>
+                        )}
+                        {sections["Rooms"] && (
+                          <div>
+                            <h4 className="font-semibold text-foreground mb-2">
+                              Rooms
+                            </h4>
+                            <div
+                              className="text-muted-foreground leading-relaxed prose prose-sm max-w-none"
+                              dangerouslySetInnerHTML={{
+                                __html: sections["Rooms"],
+                              }}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Attractions */}
+                {sections["Attractions"] && (
+                  <Card>
+                    <CardContent className="p-6">
+                      <h3 className="font-semibold text-foreground mb-4">
+                        Nearby Attractions
+                      </h3>
+                      <div
+                        className="text-muted-foreground leading-relaxed prose prose-sm max-w-none"
+                        dangerouslySetInnerHTML={{
+                          __html: sections["Attractions"],
+                        }}
+                      />
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Location */}
+                {sections["Location"] && (
+                  <Card>
+                    <CardContent className="p-6">
+                      <h3 className="font-semibold text-foreground mb-4">
+                        Location
+                      </h3>
+                      <div
+                        className="text-muted-foreground leading-relaxed prose prose-sm max-w-none"
+                        dangerouslySetInnerHTML={{
+                          __html: sections["Location"],
+                        }}
+                      />
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Check In Instructions */}
+                {sections["Check In Instructions"] && (
+                  <Card>
+                    <CardContent className="p-6">
+                      <h3 className="font-semibold text-foreground mb-4">
+                        Check In Information
+                      </h3>
+                      <div
+                        className="text-muted-foreground leading-relaxed prose prose-sm max-w-none"
+                        dangerouslySetInnerHTML={{
+                          __html: sections["Check In Instructions"],
+                        }}
+                      />
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Fees */}
+                {sections["Fees"] && (
+                  <Card>
+                    <CardContent className="p-6">
+                      <h3 className="font-semibold text-foreground mb-4">
+                        Fees & Charges
+                      </h3>
+                      <div
+                        className="text-muted-foreground leading-relaxed prose prose-sm max-w-none"
+                        dangerouslySetInnerHTML={{ __html: sections["Fees"] }}
+                      />
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Policies */}
+                {sections["Policies"] && (
+                  <Card>
+                    <CardContent className="p-6">
+                      <h3 className="font-semibold text-foreground mb-4">
+                        Policies
+                      </h3>
+                      <div
+                        className="text-muted-foreground leading-relaxed prose prose-sm max-w-none"
+                        dangerouslySetInnerHTML={{
+                          __html: sections["Policies"],
+                        }}
+                      />
+                    </CardContent>
+                  </Card>
+                )}
+              </div>
+            );
+          })()}
 
         {/* Location */}
         <Card className="mb-8">
@@ -298,6 +533,14 @@ const HotelDetails = () => {
                     id: hotelDetails.HotelCode,
                     name: hotelDetails.HotelName,
                     location: hotelDetails.Address,
+                    images: hotelDetails.Images || [hotelDetails.FrontImage],
+                    rating: hotelDetails.HotelRating,
+                    price: hotelDetails.Price || 200,
+                    FrontImage: hotelDetails.FrontImage,
+                    HotelName: hotelDetails.HotelName,
+                    Address: hotelDetails.Address,
+                    HotelRating: hotelDetails.HotelRating,
+                    Price: hotelDetails.Price,
                   },
                 ]}
                 selectedHotel={hotelDetails.HotelCode}
@@ -310,7 +553,6 @@ const HotelDetails = () => {
                 {hotelDetails.Address}, {hotelDetails.CityName},{" "}
                 {hotelDetails.CountryName}
               </span>
-              {/* Distance from city center not present */}
             </div>
           </CardContent>
         </Card>
@@ -322,56 +564,18 @@ const HotelDetails = () => {
               <Star className="h-5 w-5 fill-black text-black" />
               <span className="text-xl font-semibold">
                 {hotelDetails.HotelRating ? hotelDetails.HotelRating : "N/A"} ·
-                Sample reviews
+                Guest Reviews
               </span>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-4">
-                <div>
-                  <div className="flex items-center space-x-3 mb-2">
-                    <div className="w-10 h-10 bg-primary rounded-full flex items-center justify-center">
-                      <span className="text-white font-semibold text-sm">
-                        A
-                      </span>
-                    </div>
-                    <div>
-                      <p className="font-medium">Ahmed</p>
-                      <p className="text-sm text-muted-foreground">
-                        March 2024
-                      </p>
-                    </div>
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    Excellent location and service. The staff was very helpful
-                    and the room was clean and comfortable.
-                  </p>
-                </div>
-              </div>
-              <div className="space-y-4">
-                <div>
-                  <div className="flex items-center space-x-3 mb-2">
-                    <div className="w-10 h-10 bg-primary rounded-full flex items-center justify-center">
-                      <span className="text-white font-semibold text-sm">
-                        S
-                      </span>
-                    </div>
-                    <div>
-                      <p className="font-medium">Sarah</p>
-                      <p className="text-sm text-muted-foreground">
-                        February 2024
-                      </p>
-                    </div>
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    Amazing experience! The hotel exceeded my expectations in
-                    every way. Highly recommended.
-                  </p>
-                </div>
-              </div>
+            <div className="text-center py-8">
+              <p className="text-muted-foreground">
+                Guest reviews are not available through the API at this time.
+              </p>
+              <p className="text-sm text-muted-foreground mt-2">
+                This hotel has a {hotelDetails.HotelRating || "N/A"} star
+                rating.
+              </p>
             </div>
-            <Button variant="outline" className="mt-6">
-              Show all reviews
-            </Button>
           </CardContent>
         </Card>
       </main>

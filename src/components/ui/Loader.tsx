@@ -4,7 +4,7 @@ const Loader = () => {
       <div className="loader">
         <div>
           <img
-            src={"@/assets/logo-icon.png"}
+            src={"/logo-icon.png"}
             className="h-16 w-auto "
             alt="Logo"
           />
