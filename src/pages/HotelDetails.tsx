@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -27,17 +27,59 @@ import {
   Bed,
   Shirt,
 } from "lucide-react";
-import { hotels } from "@/data/hotels";
+// import Loader from "@/components/ui/Loader";
+import axios from "axios";
+import Loader from "@/components/ui/Loader";
 
 const HotelDetails = () => {
   const { id } = useParams();
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isFavorite, setIsFavorite] = useState(false);
+  const [hotelDetails, setHotelDetails] = useState(null);
+  const [Loading, setIsLoading] = useState(false);
 
-  // Find hotel by ID
-  const hotel = hotels.find((h) => h.id === id);
+  const fetchHotelDetails = async (id: string) => {
+    setIsLoading(true);
+    try {
+      const response = await axios.post(
+        "http://api.travzillapro.com/HotelServiceRest/Hoteldetails",
+        // {
+        //   Hotelcodes: id,
+        //   Language: "en",
+        // },
+         {
+        Hotelcodes: "1033928",
+        Language: "en"
+      },
+        {
+          headers: {
+            "Content-Type": "application/json",
+          },
+          auth: {
+            username: "MS|GenX",
+            password: "GenX@123",
+          },
+        }
+      );
+      setHotelDetails(response.data.HotelDetails);
+    } catch (error) {
+      console.error("Error fetching hotel details:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
-  if (!hotel) {
+  useEffect(() => {
+    if (id) {
+      fetchHotelDetails(id);
+    }
+  }, [id]);
+
+  if (Loading) {
+    return <Loader />;
+  }
+
+  if (!hotelDetails) {
     return (
       <div className="min-h-screen bg-background">
         <Header />
@@ -59,6 +101,7 @@ const HotelDetails = () => {
   const getAmenityIcon = (amenity: string) => {
     switch (amenity.toLowerCase()) {
       case "wifi":
+      case "free wifi":
         return <Wifi className="h-4 w-4" />;
       case "parking":
         return <Car className="h-4 w-4" />;
@@ -94,7 +137,6 @@ const HotelDetails = () => {
   return (
     <div className="min-h-screen bg-background">
       <Header />
-
       <main
         className="w-full px-6 lg:px-8 py-8 pt-header-plus-25"
         style={{
@@ -111,50 +153,20 @@ const HotelDetails = () => {
           </Link>
         </div>
 
-        {/* Hotel Images */}
+        {/* Hotel Images - You need to fetch images from another API/prop if available, assuming a placeholder here */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
           <div className="space-y-4">
             <div className="aspect-[4/3] relative overflow-hidden rounded-xl">
               <img
-                src={hotel.images[currentImageIndex]}
-                alt={hotel.name}
+                src={
+                  "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&h=600&fit=crop"
+                }
+                alt={hotelDetails.HotelName}
                 className="w-full h-full object-cover"
-                onError={(e) => {
-                  e.currentTarget.src =
-                    "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&h=600&fit=crop";
-                }}
               />
-
-              {/* Image Navigation */}
-              <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 flex space-x-2">
-                {hotel.images.map((_, index) => (
-                  <button
-                    key={index}
-                    className={`w-2 h-2 rounded-full transition-all ${
-                      index === currentImageIndex ? "bg-white" : "bg-white/60"
-                    }`}
-                    onClick={() => setCurrentImageIndex(index)}
-                  />
-                ))}
-              </div>
+              {/* Omit carousel/thumbs if not present in API */}
             </div>
-
-            {/* Thumbnail Images */}
-            <div className="grid grid-cols-4 gap-2">
-              {hotel.images.slice(1, 5).map((image, index) => (
-                <button
-                  key={index}
-                  className="aspect-square overflow-hidden rounded-lg"
-                  onClick={() => setCurrentImageIndex(index + 1)}
-                >
-                  <img
-                    src={image}
-                    alt={`${hotel.name} ${index + 2}`}
-                    className="w-full h-full object-cover hover:scale-105 transition-transform"
-                  />
-                </button>
-              ))}
-            </div>
+            {/* Thumbnail placeholder */}
           </div>
 
           {/* Hotel Details */}
@@ -163,11 +175,7 @@ const HotelDetails = () => {
             <div>
               <div className="flex items-start justify-between mb-2">
                 <div className="flex items-center space-x-2">
-                  {hotel.isNew && (
-                    <Badge className="bg-primary text-primary-foreground">
-                      New
-                    </Badge>
-                  )}
+                  {/* API does not provide isNew; can skip */}
                 </div>
                 <div className="flex items-center space-x-2">
                   <Button variant="ghost" size="icon">
@@ -188,69 +196,52 @@ const HotelDetails = () => {
               </div>
 
               <h1 className="text-3xl font-bold text-foreground mb-2">
-                {hotel.name}
+                {hotelDetails.HotelName}
               </h1>
 
               <div className="flex items-center space-x-4 text-muted-foreground">
                 <div className="flex items-center space-x-1">
                   <Star className="h-4 w-4 fill-black text-black" />
-                  <span className="font-medium">{hotel.rating}</span>
-                  <span>({hotel.reviews} reviews)</span>
+                  <span className="font-medium">
+                    {hotelDetails.HotelRating
+                      ? hotelDetails.HotelRating
+                      : "N/A"}
+                  </span>
+                  {/* API may not provide reviews count */}
                 </div>
                 <div className="flex items-center space-x-1">
                   <MapPin className="h-4 w-4" />
-                  <span>{hotel.location}</span>
+                  <span>
+                    {hotelDetails.Address}, {hotelDetails.CityName},{" "}
+                    {hotelDetails.CountryName}
+                  </span>
                 </div>
               </div>
             </div>
 
-            {/* Price */}
+            {/* Price & Dates (not in API, so you may skip or hardcode if needed) */}
             <Card>
               <CardContent className="p-6">
-                <div className="flex justify-between items-center mb-4">
-                  <div>
-                    <div className="flex items-baseline space-x-2 mb-2">
-                      {" "}
-                      {/* Adjusted mb-4 to mb-2 */}
-                      {hotel.originalPrice && (
-                        <span className="text-muted-foreground line-through text-lg">
-                          ${hotel.originalPrice}
-                        </span>
-                      )}
-                      <span className="text-3xl font-bold text-foreground">
-                        ${hotel.price}
-                      </span>
-                      <span className="text-muted-foreground">night</span>
-                    </div>
-
-                    {hotel.checkIn && hotel.checkOut && (
-                      <div className="flex items-center space-x-2 text-sm text-muted-foreground">
-                        {" "}
-                        {/* Removed mb-4 */}
-                        <Calendar className="h-4 w-4" />
-                        <span>
-                          {hotel.checkIn} – {hotel.checkOut}
-                        </span>
-                      </div>
-                    )}
+                {/* Price not present */}
+                {hotelDetails.CheckInTime && hotelDetails.CheckOutTime && (
+                  <div className="flex items-center space-x-2 text-sm text-muted-foreground">
+                    <Calendar className="h-4 w-4" />
+                    <span>
+                      {hotelDetails.CheckInTime} – {hotelDetails.CheckOutTime}
+                    </span>
                   </div>
-                  <video
-                    src="/couple-vacation.mp4"
-                    alt="Couple Going On Vacation"
-                    autoPlay
-                    loop
-                    muted
-                    playsInline
-                    className="w-28 h-28 object-cover rounded-md"
-                  />
-                </div>
-
-                <Link to={`/booking/${hotel.id}`}>
+                )}
+                <img
+                  src="/Couple-Going-On-Vacation.gif"
+                  alt="Couple Going On Vacation"
+                  className="w-28 h-28 object-cover rounded-md"
+                />
+                {/* Reserve button (Id for booking), passing hotel code */}
+                <Link to={`/booking/${hotelDetails.HotelCode}`}>
                   <Button size="lg" className="w-full">
                     Reserve
                   </Button>
                 </Link>
-
                 <p className="text-center text-sm text-muted-foreground mt-3">
                   You won't be charged yet
                 </p>
@@ -263,17 +254,18 @@ const HotelDetails = () => {
                 What this place offers
               </h3>
               <div className="flex flex-wrap gap-3">
-                {hotel.amenities.map((amenity) => (
-                  <div
-                    key={amenity}
-                    className="flex items-center space-x-2 py-1 px-2 rounded-full bg-muted/50"
-                  >
-                    <div className="flex-shrink-0 w-5 h-5 flex items-center justify-center">
-                      {getAmenityIcon(amenity)}
+                {hotelDetails.HotelFacilities &&
+                  hotelDetails.HotelFacilities.map((amenity: string) => (
+                    <div
+                      key={amenity}
+                      className="flex items-center space-x-2 py-1 px-2 rounded-full bg-muted/50"
+                    >
+                      <div className="flex-shrink-0 w-5 h-5 flex items-center justify-center">
+                        {getAmenityIcon(amenity)}
+                      </div>
+                      <span className="text-sm font-medium">{amenity}</span>
                     </div>
-                    <span className="text-sm font-medium">{amenity}</span>
-                  </div>
-                ))}
+                  ))}
               </div>
             </div>
           </div>
@@ -286,11 +278,9 @@ const HotelDetails = () => {
               About this place
             </h3>
             <p className="text-muted-foreground leading-relaxed">
-              Experience luxury and comfort at {hotel.name}, located in the
-              heart of {hotel.location}. This property offers exceptional
-              service and amenities to make your stay memorable. With a{" "}
-              {hotel.rating}-star rating from {hotel.reviews} guests, you can
-              trust in the quality of your accommodation.
+              {hotelDetails.Description
+                ? hotelDetails.Description
+                : `Experience comfort at ${hotelDetails.HotelName}, located in the heart of ${hotelDetails.CityName}, ${hotelDetails.CountryName}.`}
             </p>
           </CardContent>
         </Card>
@@ -303,32 +293,39 @@ const HotelDetails = () => {
             </h3>
             <div className="h-80 rounded-lg overflow-hidden">
               <FakeMapView
-                hotels={[hotel]}
-                selectedHotel={hotel.id}
+                hotels={[
+                  {
+                    id: hotelDetails.HotelCode,
+                    name: hotelDetails.HotelName,
+                    location: hotelDetails.Address,
+                  },
+                ]}
+                selectedHotel={hotelDetails.HotelCode}
                 onHotelSelect={() => {}}
               />
             </div>
             <div className="mt-4 flex items-center space-x-2 text-muted-foreground">
               <MapPin className="h-4 w-4" />
-              <span>{hotel.location}</span>
-              <span>•</span>
-              <span>{hotel.distance} from city center</span>
+              <span>
+                {hotelDetails.Address}, {hotelDetails.CityName},{" "}
+                {hotelDetails.CountryName}
+              </span>
+              {/* Distance from city center not present */}
             </div>
           </CardContent>
         </Card>
 
-        {/* Reviews Preview */}
+        {/* Reviews Preview (API doesn't return reviews, so placeholder/sample) */}
         <Card>
           <CardContent className="p-6">
             <div className="flex items-center space-x-4 mb-6">
               <Star className="h-5 w-5 fill-black text-black" />
               <span className="text-xl font-semibold">
-                {hotel.rating} · {hotel.reviews} reviews
+                {hotelDetails.HotelRating ? hotelDetails.HotelRating : "N/A"} ·
+                Sample reviews
               </span>
             </div>
-
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Sample reviews */}
               <div className="space-y-4">
                 <div>
                   <div className="flex items-center space-x-3 mb-2">
@@ -350,7 +347,6 @@ const HotelDetails = () => {
                   </p>
                 </div>
               </div>
-
               <div className="space-y-4">
                 <div>
                   <div className="flex items-center space-x-3 mb-2">
@@ -373,9 +369,8 @@ const HotelDetails = () => {
                 </div>
               </div>
             </div>
-
             <Button variant="outline" className="mt-6">
-              Show all {hotel.reviews} reviews
+              Show all reviews
             </Button>
           </CardContent>
         </Card>
