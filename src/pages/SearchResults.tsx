@@ -261,19 +261,20 @@ const NewSearchResults = () => {
               </div>
             )}
 
-                   {/* Error State */}
-                   {error && (
-                     <div className="flex items-center justify-center py-12">
-                       <AlertCircle className="h-8 w-8 text-red-500 mr-2" />
-                       <div className="text-center">
-                         <p className="text-lg text-red-600">Error loading hotels</p>
-                         <p className="text-sm text-gray-500">{error}</p>
-                         <p className="text-xs text-gray-400 mt-2">
-                           This might be due to no available rooms for your search criteria or API connectivity issues.
-                         </p>
-                       </div>
-                     </div>
-                   )}
+            {/* Error State */}
+            {error && (
+              <div className="flex items-center justify-center py-12">
+                <AlertCircle className="h-8 w-8 text-red-500 mr-2" />
+                <div className="text-center">
+                  <p className="text-lg text-red-600">Error loading hotels</p>
+                  <p className="text-sm text-gray-500">{error}</p>
+                  <p className="text-xs text-gray-400 mt-2">
+                    This might be due to no available rooms for your search
+                    criteria or API connectivity issues.
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* Results Grid */}
             {!loading && !error && (
@@ -281,6 +282,7 @@ const NewSearchResults = () => {
                 {paginatedHotels.map((hotel) => (
                   <AirbnbHotelCard
                     key={hotel.HotelCode}
+                    hotelBookingCode={hotel?.Rooms?.BookingCode}
                     hotel={hotel}
                     variant="list"
                     onHover={handleHotelHover}
@@ -293,7 +295,9 @@ const NewSearchResults = () => {
             {!loading && !error && paginatedHotels.length === 0 && (
               <div className="text-center py-12">
                 <p className="text-lg text-gray-600">No hotels found</p>
-                <p className="text-sm text-gray-500">Try adjusting your search criteria</p>
+                <p className="text-sm text-gray-500">
+                  Try adjusting your search criteria
+                </p>
               </div>
             )}
 
@@ -368,26 +372,28 @@ const NewSearchResults = () => {
                           <span>Loading hotels...</span>
                         </div>
                       )}
-                      
+
                       {error && (
                         <div className="flex items-center justify-center py-8">
                           <AlertCircle className="h-6 w-6 text-red-500 mr-2" />
                           <span className="text-red-600">{error}</span>
                         </div>
                       )}
-                      
-                      {!loading && !error && paginatedHotels.map((hotel) => (
-                        <AirbnbHotelCard
-                          key={hotel.HotelCode}
-                          hotel={hotel}
-                          variant="map"
-                          onHover={handleHotelHover}
-                          isSelected={
-                            selectedHotel === hotel.HotelCode ||
-                            hoveredHotel === hotel.HotelCode
-                          }
-                        />
-                      ))}
+
+                      {!loading &&
+                        !error &&
+                        paginatedHotels.map((hotel) => (
+                          <AirbnbHotelCard
+                            key={hotel.HotelCode}
+                            hotel={hotel}
+                            variant="map"
+                            onHover={handleHotelHover}
+                            isSelected={
+                              selectedHotel === hotel.HotelCode ||
+                              hoveredHotel === hotel.HotelCode
+                            }
+                          />
+                        ))}
                     </div>
                   </div>
 

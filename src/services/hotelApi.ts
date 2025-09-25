@@ -36,19 +36,36 @@ export interface HotelResult {
   Address: string;
   StarRating: string;
   FrontImage: string;
-  Price?: number;
+  HotelDesc?: string;
+  LocationName?: string; // e.g. "Jumeirah Lake Towers"
   Currency?: string;
-  RoomType?: string;
-  MealType?: string;
-  Refundable?: boolean;
+
+  Rooms?: {
+    Name: string;
+    BookingCode: string;
+    Inclusion?: string;
+    TotalFare: string; // keep string if API returns string
+    TotalTax: string;
+    MealType: string;
+    IsRefundable: string; // "true"/"false" from API
+    WithTransfers: string;
+  };
+
+  // Optional normalized fields for your UI
+  Price?: number; // you can map from Rooms.TotalFare
+  RoomType?: string; // from Rooms.Name
+  MealTypeUI?: string; // duplicate for convenience
+  Refundable?: boolean; // map from Rooms.IsRefundable === "true"
   CancellationPolicy?: string;
   Amenities?: string[];
   Description?: string;
+
   Location?: {
     Latitude: number;
     Longitude: number;
   };
 }
+
 
 export interface HotelSearchResponse {
   Status: {

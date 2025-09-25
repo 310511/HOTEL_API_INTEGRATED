@@ -3,6 +3,7 @@ import {
   useParams,
   Link,
   useNavigate,
+  useLocation,
   useSearchParams,
 } from "react-router-dom";
 import Header from "@/components/Header";
@@ -45,9 +46,13 @@ const HotelDetails = () => {
   const [hotelDetails, setHotelDetails] = useState<any>(null);
   const [loading, setIsLoading] = useState(false);
   const [prebookLoading, setPrebookLoading] = useState(false);
+    const location = useLocation();
+  const queryParams = new URLSearchParams(location.search);
+
+  const BookingCode = queryParams.get("BookingCode");
 
   // Get booking code from URL params
-  // const bookingCode = searchParams.get("bookingCode");
+ console.log(hotelDetails , "hotelDetails")
 
   const fetchHotelDetails = async (hotelCode: string) => {
     setIsLoading(true);
@@ -319,7 +324,7 @@ const HotelDetails = () => {
                 <Button
                   size="lg"
                   className="w-full"
-                  onClick={() => handleReserveClick(id)}
+                  onClick={() => handleReserveClick(BookingCode)}
                   disabled={prebookLoading || !id}
                 >
                   {prebookLoading ? "Processing..." : "Reserve"}
