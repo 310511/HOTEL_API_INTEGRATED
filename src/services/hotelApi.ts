@@ -318,3 +318,32 @@ export const getRoomAvailability = async (hotelCode: string, checkIn: string, ch
     throw error;
   }
 };
+
+// Get hotel room details using booking code
+export const getHotelRoom = async (bookingCode: string) => {
+  try {
+    console.log('🏨 Getting hotel room details for booking code:', bookingCode);
+    
+    const response = await fetch(`${PROXY_SERVER_URL}/hotel-room`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: JSON.stringify({
+        BookingCode: bookingCode
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    const data = await response.json();
+    console.log('✅ Hotel room response:', data);
+    return data;
+  } catch (error) {
+    console.error('Error getting hotel room details:', error);
+    throw error;
+  }
+};

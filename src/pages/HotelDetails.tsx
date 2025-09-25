@@ -36,6 +36,7 @@ import {
 import Loader from "@/components/ui/Loader";
 import { getHotelDetails } from "@/services/hotelApi";
 import { prebookHotel } from "@/services/bookingapi";
+import RoomSelection from "@/components/RoomSelection";
 
 const HotelDetails = () => {
   const { id } = useParams();
@@ -364,6 +365,36 @@ const HotelDetails = () => {
             </div>
           </div>
         </div>
+
+        {/* Hotel Rooms Section */}
+        {BookingCode && (
+          <div className="mb-8">
+            <div className="text-center">
+              <h3 className="text-2xl font-semibold text-foreground mb-4">
+                Available Rooms
+              </h3>
+              <p className="text-muted-foreground mb-6">
+                Click the button below to view all available room options with different meal plans and pricing
+              </p>
+              <RoomSelection 
+                hotel={{
+                  HotelCode: hotelDetails.HotelCode,
+                  HotelName: hotelDetails.HotelName,
+                  Address: hotelDetails.Address,
+                  StarRating: hotelDetails.HotelRating?.toString() || "4",
+                  FrontImage: hotelDetails.Images?.[0] || hotelDetails.FrontImage,
+                  Currency: "USD",
+                  Rooms: [] // This will be populated by the RoomSelection component
+                }}
+                bookingCode={BookingCode}
+                onRoomSelect={(bookingCode, roomDetails) => {
+                  console.log("Selected room:", bookingCode, roomDetails);
+                  // You can add logic here to handle room selection
+                }}
+              />
+            </div>
+          </div>
+        )}
 
         {/* Description and Hotel Information */}
         {hotelDetails.Description &&

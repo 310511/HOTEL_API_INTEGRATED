@@ -193,6 +193,114 @@ app.post("/api/hotel-prebook", async (req, res) => {
   }
 });
 
+// Hotel Book endpoint
+app.post("/api/hotel-book", async (req, res) => {
+  try {
+    console.log("📝 Proxying hotel book request to Travzilla API...");
+    console.log("📋 Request body:", JSON.stringify(req.body, null, 2));
+
+    const apiUrl =
+      process.env.API_BASE_URL ||
+      "http://api.travzillapro.com/HotelServiceRest";
+    const username = "MS|GenX";
+    const password = "GenX@123";
+
+    if (!username || !password) {
+      throw new Error(
+        "API credentials not configured. Please set API_USERNAME and API_PASSWORD in .env file"
+      );
+    }
+
+    const response = await fetch(`${apiUrl}/Book`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization:
+          "Basic " + Buffer.from(`${username}:${password}`).toString("base64"),
+        Accept: "application/json",
+      },
+      body: JSON.stringify(req.body),
+    });
+
+    console.log("📥 Travzilla book response status:", response.status);
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error("❌ Travzilla book API error:", errorText);
+      throw new Error(
+        `Travzilla Book API error: ${response.status} ${response.statusText}`
+      );
+    }
+
+    const data = await response.json();
+    console.log("✅ Travzilla book response:", data);
+
+    // Handle null response
+    if (data === null || data === undefined) {
+      console.log("📭 No book response received");
+      return res.json({
+        Status: {
+          Code: "400",
+          Description: "No book response received",
+        },
+      });
+    }
+
+    res.json(data);
+  } catch (error) {
+    console.error("❌ Hotel book proxy error:", error);
+    res.status(500).json({
+      error: "Hotel book proxy error",
+      message: error.message,
+    });
+  }
+});
+
+// Hotel Room endpoint
+app.post('/api/hotel-room', async (req, res) => {
+  try {
+    console.log('🏨 Proxying hotel room request to Travzilla API...');
+    console.log('📋 Request body:', JSON.stringify(req.body, null, 2));
+    
+    const apiUrl = process.env.API_BASE_URL || 'http://api.travzillapro.com/HotelServiceRest';
+    const username = "MS|GenX";
+    const password = "GenX@123";
+    
+    if (!username || !password) {
+      throw new Error('API credentials not configured. Please set API_USERNAME and API_PASSWORD in .env file');
+    }
+    
+    const response = await fetch(`${apiUrl}/HotelRoom`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Basic ' + Buffer.from(`${username}:${password}`).toString('base64'),
+        'Accept': 'application/json',
+      },
+      body: JSON.stringify(req.body),
+    });
+
+    console.log('📥 Travzilla hotel room response status:', response.status);
+    
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('❌ Travzilla hotel room API error:', errorText);
+      throw new Error(`Travzilla Hotel Room API error: ${response.status} ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    console.log('✅ Travzilla hotel room response:', data);
+    
+    res.json(data);
+  } catch (error) {
+    console.error('❌ Hotel room proxy error:', error);
+    res.status(500).json({ 
+      error: 'Hotel room proxy error', 
+      message: error.message 
+    });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`🚀 Proxy server running on http://localhost:${PORT}`);
   console.log(`📡 Proxying Travzilla API calls...`);
